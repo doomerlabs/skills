@@ -261,15 +261,15 @@ delivers a report directly, do not run an extra results command when that hook
 says it is unnecessary. Investigate and respond using the
 commands it supplies. For scoped Claude permissions, run each supplied Doomer
 command separately using its literal executable path and exact supplied arguments.
-For `watch hypotheses` and `watch findings respond`, feed the JSON to stdin
-with a quoted heredoc attached directly to Doomer in a single Bash call. Use
-the template in the handoff when provided and preserve existing JSON escape
-sequences. The closing delimiter must appear on its own line exactly once,
-immediately after the complete JSON body. Preserve the request ID in the
-JSON and the exact control key in the command. Do not pipe `echo` or `printf`
-into Doomer or use command substitution, shell variables,
-aliases, functions, or interpreter wrappers. Respect normal host permissions
-for every command.
+For `watch hypotheses` and `watch findings respond`, follow the current
+handoff's input instructions. When it supplies `--input-file`, use the agent's
+file-writing tool to save the response JSON to a new private temporary file in
+a writable location excluded from review. Then run Doomer in a separate Bash
+call with the quoted absolute file path. For older handoffs that explicitly
+request stdin, use a quoted heredoc attached directly to Doomer. Preserve the
+template's JSON escape sequences, the request ID, and the exact control key.
+Do not use command substitution, shell variables, aliases, functions, or
+interpreter wrappers. Respect normal host permissions for every command.
 
 Quick reviews use the current coding agent for all generative work. When the
 hook or `watch results` returns an internal hypothesis request, inspect the
