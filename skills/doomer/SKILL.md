@@ -1,18 +1,22 @@
 ---
 name: doomer
 description: >-
-  Handle Doomer Quick review requests from installed Claude Code, Codex, or
-  GitHub Copilot CLI hooks using the native Doomer CLI. Use for coding tasks, requested code reviews,
-  and questions about missing, stuck, or failed Doomer reviews.
+  Handle Doomer Quick reviews from installed Claude Code, Codex, or GitHub
+  Copilot CLI hooks. Use for coding tasks, code reviews, troubleshooting Doomer
+  reviews, and requested scans for classical cryptography or post-quantum readiness.
 metadata:
   author: doomerlabs
-  version: "0.1.3"
+  version: "0.1.4"
 ---
 
 # Doomer
 
 Doomer Quick Look reviews source changes through installed agent hooks and the
 native Go CLI. It also helps diagnose missing, stuck, or failed Doomer reviews.
+
+Use the explicit PQC scan for requests to find classical cryptography in a
+checkout. The automatic review hook workflow applies to edits and review
+requests handled by the hook.
 
 ## Runtime boundary
 
@@ -42,6 +46,57 @@ in the final answer. Never claim unreviewed work was reviewed. Missing
 hook output is not permission to invoke an installer or repair configuration.
 The user owns installation, account selection, hook trust, and permission choices.
 Never modify trust records or infer permission from installation alone.
+
+## Scan for classical cryptography
+
+When the user asks Doomer to find classical public-key cryptography or assess
+post-quantum readiness, use the native CLI's explicit PQC scan. Use the
+user-selected checkout and Doomer service. Apply the saved source-upload
+permission rules below before running the scan. With permission, run:
+
+```sh
+doomer scan quick REPOSITORY --category pqc --scope tree --format json
+```
+
+Replace `REPOSITORY` with the requested checkout path. For a changed-lines
+request, use `--scope diff` and pass any refs the user supplied. If the user
+explicitly selected a development CLI and service, use those for the scan.
+If the selected CLI or service lacks scan support, report the specific blocker.
+
+For a request to continue a saved scan, run `doomer scan next --format json`
+from that checkout with the service and profile that saved it. Each call reads
+one unseen group. Use the returned source locations to investigate the group.
+`--format prompt` exports one group for a handoff. A whole-tree `--explain` run
+with a user-configured provider creates the saved groups. The ordinary SubQ
+scan above requires no provider credentials.
+
+Doomer SaaS runs SubQ. Read the JSON envelope's `data.screening.assessment.decisions`
+directly and use your agent's repository tools to assess them. Check
+`data.status`, `data.screening.complete`, and that the assessment method is `subq`.
+An `unchanged` result means the selected scope had no scannable input. Report an
+incomplete scan or missing assessment as incomplete. Use `--format prompt`
+when the user wants a copyable handoff for another model. Agent assessment uses
+the SubQ results without a separately configured model provider.
+
+Inspect `classical_only` and `uncertain` leads at their file, line, and base or
+head anchor. Follow imports, wrappers, call sites, and configuration to the
+actual operation. Group duplicate matches by operation. Explain what the
+operation protects and what a future break of the classical algorithm could
+allow. For token formats or negotiation, check what the other endpoint
+actually supports. Distinguish current use from code removed by a diff.
+
+- For verified classical use, report the evidence and any interoperability
+  constraint. When the user asks for fixes, make and test changes where the
+  repository can migrate the operation and its consumers. Report cases that
+  depend on an external party or a protocol change.
+- For a false positive, explain what the code actually does. If the user asked
+  for inline comments and the distinction is useful to future readers, add one
+  short factual comment at the relevant code. For example, a regex may detect
+  algorithm names for reporting. Avoid comments that simply record scanner
+  disagreement or turn the match into a suppression.
+- For unresolved leads, say what evidence is missing. A scan-only request is
+  read-only. After authorized edits, rerun the relevant scan and handle any
+  resulting hook reviews through the usual hook workflow.
 
 ## Troubleshoot a Doomer review
 
@@ -324,8 +379,8 @@ report its state as unconfirmed and stop. Any second submission failure or
 permission denial ends recovery: report the incomplete review without another
 refresh, retry, or polling loop.
 
-Standalone Quick review without an agent is not supported. Do not fall back to
-`doomer review` or a server-side generative model when the handoff is unavailable.
+When the hook's Quick handoff is unavailable, do not fall back to
+`doomer review`, an explicit scan, or a server-side generative model.
 Report the incomplete review without changing the user's task. Deep review
 behavior is unchanged. If the user declined installation, preserve that decline:
 do not install the CLI or hooks or invent an alternative review command. Report
@@ -381,8 +436,8 @@ Doomer reviews across repositories and agents. Never supply
 `--approve-upload` or `--approve-uploads` on your own authority. Never bypass
 host denials or upload by an alternate route after a refusal.
 
-This workflow requires the native hook review protocol. Empty, malformed, or
-unrecognized command output is failed or unknown review coverage, even with
+The automatic review workflow requires the native hook review protocol. Empty,
+malformed, or unrecognized command output is failed or unknown review coverage, even with
 exit status zero. Only a recognized current-watcher report with complete=true
 and no unresolved findings, advisories, or errors confirms completion. Internal
 hypothesis requests are pending work, not completion.
