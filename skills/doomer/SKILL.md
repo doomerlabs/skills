@@ -1,18 +1,22 @@
 ---
 name: doomer
 description: >-
-  Handle Doomer Quick review requests from installed Claude Code, Codex, or
-  GitHub Copilot CLI hooks using the native Doomer CLI. Use for coding tasks, requested code reviews,
-  and questions about missing, stuck, or failed Doomer reviews.
+  Handle Doomer Quick reviews from installed Claude Code, Codex, or GitHub
+  Copilot CLI hooks. Use for coding tasks, code reviews, troubleshooting Doomer
+  reviews, and requested scans for classical cryptography or post-quantum readiness.
 metadata:
   author: doomerlabs
-  version: "0.1.3"
+  version: "0.1.4"
 ---
 
 # Doomer
 
 Doomer Quick Look reviews source changes through installed agent hooks and the
 native Go CLI. It also helps diagnose missing, stuck, or failed Doomer reviews.
+
+Use the explicit PQC scan for requests to find classical cryptography in a
+checkout. The automatic review hook workflow applies to edits and review
+requests handled by the hook.
 
 ## Runtime boundary
 
@@ -22,8 +26,8 @@ of the user. Use the native Doctor commands below for an explicit troubleshootin
 request. Handle pending reviews directly through the hook
 workflow.
 
-Use the exact native executable path and control key supplied by the current
-hook. In examples, HOOK_EXECUTABLE means that exact quoted absolute path; it is
+For automatic reviews, use the exact native executable path and control key
+supplied by the current hook. In examples, HOOK_EXECUTABLE means that exact quoted absolute path; it is
 not a command name to resolve or execute literally. The hook has already started the watcher; when it reports pending work,
 consume that work directly with the supplied native CLI commands. PATH lookup,
 package lookup, and another readiness probe are unnecessary.
@@ -42,6 +46,92 @@ in the final answer. Never claim unreviewed work was reviewed. Missing
 hook output is not permission to invoke an installer or repair configuration.
 The user owns installation, account selection, hook trust, and permission choices.
 Never modify trust records or infer permission from installation alone.
+
+## Scan for classical cryptography
+
+When the user asks Doomer to find classical public-key cryptography or assess
+post-quantum readiness, start with the SubQ scan. `SCAN_EXECUTABLE` means the
+quoted absolute path of the native CLI for the requested installation. Prefer
+the executable the user specified. Otherwise use the executable from the
+current hook for its own connection. For a standalone scan, locate the
+installed CLI with `command -v doomer`. Resolve relative executable paths
+against the current directory before changing directories. Require an
+executable file.
+
+Choose `SERVICE_URL` and `PROFILE` once. Honor an explicit connection or
+installation requested by the user. For the current hook connection, read its
+explicit connection arguments or the service and profile fields in its
+current `Current CLI-verified upload consent` handoff. Compare those values
+with any connection the user requested before choosing the hook executable.
+For a standalone scan using the installed profile, read the selected
+profile and endpoint from the `*` row of `SCAN_EXECUTABLE profile ls`.
+Ask which connection to use if these sources leave the requested connection
+ambiguous.
+
+Apply the source-upload permission rules below to that checkout, service, and
+profile. A selected profile by itself grants no permission. Check capability
+with `SCAN_EXECUTABLE --api-url SERVICE_URL --profile PROFILE scan quick --help`.
+If it fails, report the specific error. Reuse the checkout and pass the same
+connection flags for each command in this workflow.
+
+```sh
+SCAN_EXECUTABLE --api-url SERVICE_URL --profile PROFILE scan quick REPOSITORY --category pqc --scope tree --format json
+```
+
+Replace `REPOSITORY` with the requested checkout path. For a changed-lines
+request, use `--scope diff` and pass any refs the user supplied. Report a CLI or
+service that lacks scan support as the specific blocker. An `unchanged` result
+means the selected scope had no scannable input. The PQC-only assessment
+requires a service that supports SubQ. Before assessing the leads,
+require `data.status` to be `complete`, `data.screening.complete` to be true,
+`data.screening.assessment.method` to be `subq`, and `decisions` to be an array.
+If any check fails or the command fails, report the scan as incomplete. Use
+`--format prompt` for a copyable handoff. The SubQ scan needs no model credentials.
+
+To create saved groups when requested, use the user's configured provider.
+Check Doomer source-upload permission before running the command. Separately
+obtain explicit permission to send bounded source excerpts to the named model
+provider. Permission for either destination never covers the other.
+
+```sh
+SCAN_EXECUTABLE --api-url SERVICE_URL --profile PROFILE scan quick REPOSITORY --category pqc --scope tree --explain
+```
+
+Read one unseen group from the same checkout with the same connection. These
+commands read saved groups without uploading source or calling a model.
+
+```sh
+SCAN_EXECUTABLE --api-url SERVICE_URL --profile PROFILE scan next --format json
+SCAN_EXECUTABLE --api-url SERVICE_URL --profile PROFILE scan next --format prompt
+```
+
+Use JSON for assessment and prompt format for a handoff of one group. If there
+is no saved report, confirm the checkout and connection used to save the scan.
+This workflow requires a completed whole-tree `--explain` scan. Stop when
+`data.group` is absent or after processing a group whose response has no
+`data.next_after`.
+
+Inspect `classical_only` and `uncertain` leads at their file, line, and base or
+head anchor. Follow imports, wrappers, call sites, and configuration to the
+actual operation. Group duplicate matches by operation. Explain what the
+operation protects and what a future break of the classical algorithm could
+allow. For token formats or negotiation, check what the other endpoint
+actually supports. Distinguish current use from code removed by a diff.
+
+- For verified classical use, report the evidence and any interoperability
+  constraint. When the user asks for fixes, make and test changes where the
+  repository can migrate the operation and its consumers. Report cases that
+  depend on an external party or a protocol change.
+- For a false positive, explain what the code actually does. If the user asked
+  for inline comments and the distinction is useful to future readers, add one
+  short factual comment at the relevant code. For example, a regex may detect
+  algorithm names for reporting. Avoid comments that simply record scanner
+  disagreement or turn the match into a suppression.
+- For unresolved leads, say what evidence is missing. A scan-only request is
+  read-only. After authorized edits, rerun the relevant scan and follow the
+  [edit review workflow](#coding-tasks-and-reviews). Complete the current hook
+  review when its context is available. If no hook key arrives for the edits,
+  report automatic review coverage as unavailable.
 
 ## Troubleshoot a Doomer review
 
@@ -324,8 +414,10 @@ report its state as unconfirmed and stop. Any second submission failure or
 permission denial ends recovery: report the incomplete review without another
 refresh, retry, or polling loop.
 
-Standalone Quick review without an agent is not supported. Do not fall back to
-`doomer review` or a server-side generative model when the handoff is unavailable.
+Standalone Quick review without an agent is not supported. When the hook's
+Quick handoff is unavailable, do not fall back to `doomer review`, an explicit
+scan, or a server-side generative model. An explicit PQC inventory request uses
+the scan workflow above.
 Report the incomplete review without changing the user's task. Deep review
 behavior is unchanged. If the user declined installation, preserve that decline:
 do not install the CLI or hooks or invent an alternative review command. Report
@@ -381,8 +473,8 @@ Doomer reviews across repositories and agents. Never supply
 `--approve-upload` or `--approve-uploads` on your own authority. Never bypass
 host denials or upload by an alternate route after a refusal.
 
-This workflow requires the native hook review protocol. Empty, malformed, or
-unrecognized command output is failed or unknown review coverage, even with
+The automatic review workflow requires the native hook review protocol. Empty,
+malformed, or unrecognized command output is failed or unknown review coverage, even with
 exit status zero. Only a recognized current-watcher report with complete=true
 and no unresolved findings, advisories, or errors confirms completion. Internal
 hypothesis requests are pending work, not completion.
