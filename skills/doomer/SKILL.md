@@ -379,8 +379,10 @@ report its state as unconfirmed and stop. Any second submission failure or
 permission denial ends recovery: report the incomplete review without another
 refresh, retry, or polling loop.
 
-When the hook's Quick handoff is unavailable, do not fall back to
-`doomer review`, an explicit scan, or a server-side generative model.
+Standalone Quick review without an agent is not supported. When the hook's
+Quick handoff is unavailable, do not fall back to `doomer review`, an explicit
+scan, or a server-side generative model. An explicit PQC inventory request uses
+the scan workflow above.
 Report the incomplete review without changing the user's task. Deep review
 behavior is unchanged. If the user declined installation, preserve that decline:
 do not install the CLI or hooks or invent an alternative review command. Report
