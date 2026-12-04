@@ -51,17 +51,21 @@ Never modify trust records or infer permission from installation alone.
 
 When the user asks Doomer to find classical public-key cryptography or assess
 post-quantum readiness, start with the SubQ scan. `SCAN_EXECUTABLE` means the
-quoted absolute path of the native CLI for the selected installation. Prefer
-the executable the user specified. Otherwise use the hook executable if its
-configured service and profile match the requested scan. If there is no matching
-hook, find the installed `doomer` with `command -v doomer` and verify that its
-`scan quick --help` is available. For an explicit dev scan, use the selected dev
-executable and pass the requested `--api-url` and profile. Apply the
-source-upload permission rules below to the selected checkout
-and Doomer service before running `scan quick`.
+quoted absolute path of the native CLI for the selected installation. Use the
+executable the user specified or the current hook executable when its
+CLI-verified consent record names the requested service and profile. For
+explicit scans outside that hook context, `command -v doomer` can locate the
+installed CLI. Accept only an absolute path to an executable file, and verify
+that `scan quick --help` is available. The help check only verifies capability.
+
+Choose `SERVICE_URL` and `PROFILE` from the user's selection or the matching
+CLI-verified consent record. If either value is unknown, ask which connection
+to use before uploading. Apply the source-upload permission rules below for
+the selected checkout, service, and profile. Pass both connection flags on
+every scan so defaults and environment settings cannot redirect the request.
 
 ```sh
-SCAN_EXECUTABLE scan quick REPOSITORY --category pqc --scope tree --format json
+SCAN_EXECUTABLE --api-url SERVICE_URL --profile PROFILE scan quick REPOSITORY --category pqc --scope tree --format json
 ```
 
 Replace `REPOSITORY` with the requested checkout path. For a changed-lines
@@ -78,8 +82,9 @@ using the user's configured provider. Check Doomer source-upload permission
 before running it. Separately obtain explicit permission to send bounded source
 excerpts to the named model provider. Permission for either destination never
 covers the other. Then read one unseen group with
-`SCAN_EXECUTABLE scan next --format json` from the same checkout, service, and
-profile. This reads saved groups without uploading source or calling a model.
+`SCAN_EXECUTABLE --api-url SERVICE_URL --profile PROFILE scan next --format json`
+from the same checkout. This reads saved groups without uploading source or
+calling a model.
 If there is no saved report, explain that it requires a completed whole-tree
 `--explain` scan. Stop when `data.group` is absent or after processing a group
 whose response has no `data.next_after`. For a handoff of one saved group, use
