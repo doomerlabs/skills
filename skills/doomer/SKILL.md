@@ -26,8 +26,8 @@ of the user. Use the native Doctor commands below for an explicit troubleshootin
 request. Handle pending reviews directly through the hook
 workflow.
 
-Use the exact native executable path and control key supplied by the current
-hook. In examples, HOOK_EXECUTABLE means that exact quoted absolute path; it is
+For automatic reviews, use the exact native executable path and control key
+supplied by the current hook. In examples, HOOK_EXECUTABLE means that exact quoted absolute path; it is
 not a command name to resolve or execute literally. The hook has already started the watcher; when it reports pending work,
 consume that work directly with the supplied native CLI commands. PATH lookup,
 package lookup, and another readiness probe are unnecessary.
@@ -50,33 +50,36 @@ Never modify trust records or infer permission from installation alone.
 ## Scan for classical cryptography
 
 When the user asks Doomer to find classical public-key cryptography or assess
-post-quantum readiness, use the native CLI's explicit PQC scan. Use the
-user-selected checkout and Doomer service. Apply the saved source-upload
-permission rules below before running the scan. With permission, run:
+post-quantum readiness, start with the SubQ scan. `SCAN_EXECUTABLE` means the
+quoted absolute path of the native CLI for the selected installation. Use the
+hook executable when it belongs to that installation. For an explicit dev scan,
+use the user's chosen dev executable and pass their `--api-url` and profile if
+needed. Apply the source-upload permission rules below to the selected checkout
+and Doomer service before running `scan quick`.
 
 ```sh
-doomer scan quick REPOSITORY --category pqc --scope tree --format json
+SCAN_EXECUTABLE scan quick REPOSITORY --category pqc --scope tree --format json
 ```
 
 Replace `REPOSITORY` with the requested checkout path. For a changed-lines
-request, use `--scope diff` and pass any refs the user supplied. If the user
-explicitly selected a development CLI and service, use those for the scan.
-If the selected CLI or service lacks scan support, report the specific blocker.
+request, use `--scope diff` and pass any refs the user supplied. Report a CLI or
+service that lacks scan support as the specific blocker. An `unchanged` result
+means the selected scope had no scannable input. Before assessing the leads,
+require `data.status` to be `complete`, `data.screening.complete` to be true,
+`data.screening.assessment.method` to be `subq`, and `decisions` to be an array.
+If any check fails or the command fails, report the scan as incomplete. Use
+`--format prompt` for a copyable handoff. The SubQ scan needs no model credentials.
 
-For a request to continue a saved scan, run `doomer scan next --format json`
-from that checkout with the service and profile that saved it. Each call reads
-one unseen group. Use the returned source locations to investigate the group.
-`--format prompt` exports one group for a handoff. A whole-tree `--explain` run
-with a user-configured provider creates the saved groups. The ordinary SubQ
-scan above requires no provider credentials.
-
-Doomer SaaS runs SubQ. Read the JSON envelope's `data.screening.assessment.decisions`
-directly and use your agent's repository tools to assess them. Check
-`data.status`, `data.screening.complete`, and that the assessment method is `subq`.
-An `unchanged` result means the selected scope had no scannable input. Report an
-incomplete scan or missing assessment as incomplete. Use `--format prompt`
-when the user wants a copyable handoff for another model. Agent assessment uses
-the SubQ results without a separately configured model provider.
+To create saved groups when requested, run the whole-tree scan with `--explain`
+using the user's configured provider. Check Doomer source-upload permission and
+obtain explicit permission to send bounded source excerpts to that provider
+before the explain run. Then read one unseen group with
+`SCAN_EXECUTABLE scan next --format json` from the same checkout, service, and
+profile. This reads saved groups without uploading source or calling a model.
+If there is no saved report, explain that it requires a completed whole-tree
+`--explain` scan. Stop when `data.group` is absent or after processing a group
+whose response has no `data.next_after`. For a handoff of one saved group, use
+`scan next --format prompt`.
 
 Inspect `classical_only` and `uncertain` leads at their file, line, and base or
 head anchor. Follow imports, wrappers, call sites, and configuration to the
@@ -95,8 +98,10 @@ actually supports. Distinguish current use from code removed by a diff.
   algorithm names for reporting. Avoid comments that simply record scanner
   disagreement or turn the match into a suppression.
 - For unresolved leads, say what evidence is missing. A scan-only request is
-  read-only. After authorized edits, rerun the relevant scan and handle any
-  resulting hook reviews through the usual hook workflow.
+  read-only. After authorized edits, rerun the relevant scan and follow the
+  [edit review workflow](#coding-tasks-and-reviews). Complete the current hook
+  review when its context is available. If no hook key arrives for the edits,
+  report automatic review coverage as unavailable.
 
 ## Troubleshoot a Doomer review
 
