@@ -51,20 +51,28 @@ Never modify trust records or infer permission from installation alone.
 
 When the user asks Doomer to find classical public-key cryptography or assess
 post-quantum readiness, start with the SubQ scan. `SCAN_EXECUTABLE` means the
-quoted absolute path of the native CLI for the selected installation. Prefer
-the executable the user specified. Otherwise use the current hook executable
-when it belongs to the selected service and profile. Outside that hook
-context, `command -v doomer` can locate the installed CLI. If it returns a
-relative file path, resolve it against the current directory before changing
-directories. Require an executable file and check `scan quick --help` for
-capability.
+quoted absolute path of the native CLI for the requested installation. Prefer
+the executable the user specified. Otherwise use the executable from the
+current hook for its own connection. For a standalone scan, locate the
+installed CLI with `command -v doomer`. Resolve relative executable paths
+against the current directory before changing directories. Require an
+executable file.
 
-Choose `SERVICE_URL` and `PROFILE` once from the user's selection, the current
-hook's explicit connection arguments, or its CLI-verified consent record. If
-either value is unknown, ask which connection to use before uploading. The
-connection and its upload approval are separate. Apply the source-upload
-permission rules below for that checkout, service, and profile. Reuse that
-checkout and pass the same connection flags for each command in this workflow.
+Choose `SERVICE_URL` and `PROFILE` once. Honor an explicit connection or
+installation requested by the user. For the current hook connection, read its
+explicit connection arguments or the service and profile fields in its
+current `Current CLI-verified upload consent` handoff. Compare those values
+with any connection the user requested before choosing the hook executable.
+For a standalone scan using the installed profile, read the selected
+profile and endpoint from the `*` row of `SCAN_EXECUTABLE profile ls`.
+Ask which connection to use if these sources leave the requested connection
+ambiguous.
+
+Apply the source-upload permission rules below to that checkout, service, and
+profile. A selected profile by itself grants no permission. Check capability
+with `SCAN_EXECUTABLE --api-url SERVICE_URL --profile PROFILE scan quick --help`.
+If it fails, report the specific error. Reuse the checkout and pass the same
+connection flags for each command in this workflow.
 
 ```sh
 SCAN_EXECUTABLE --api-url SERVICE_URL --profile PROFILE scan quick REPOSITORY --category pqc --scope tree --format json
