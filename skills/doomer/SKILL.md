@@ -51,10 +51,13 @@ Never modify trust records or infer permission from installation alone.
 
 When the user asks Doomer to find classical public-key cryptography or assess
 post-quantum readiness, start with the SubQ scan. `SCAN_EXECUTABLE` means the
-quoted absolute path of the native CLI for the selected installation. Use the
-hook executable when it belongs to that installation. For an explicit dev scan,
-use the user's chosen dev executable and pass their `--api-url` and profile if
-needed. Apply the source-upload permission rules below to the selected checkout
+quoted absolute path of the native CLI for the selected installation. Prefer
+the executable the user specified. Otherwise use the hook executable if its
+configured service and profile match the requested scan. If there is no matching
+hook, find the installed `doomer` with `command -v doomer` and verify that its
+`scan quick --help` is available. For an explicit dev scan, use the selected dev
+executable and pass the requested `--api-url` and profile. Apply the
+source-upload permission rules below to the selected checkout
 and Doomer service before running `scan quick`.
 
 ```sh
@@ -71,9 +74,10 @@ If any check fails or the command fails, report the scan as incomplete. Use
 `--format prompt` for a copyable handoff. The SubQ scan needs no model credentials.
 
 To create saved groups when requested, run the whole-tree scan with `--explain`
-using the user's configured provider. Check Doomer source-upload permission and
-obtain explicit permission to send bounded source excerpts to that provider
-before the explain run. Then read one unseen group with
+using the user's configured provider. Check Doomer source-upload permission
+before running it. Separately obtain explicit permission to send bounded source
+excerpts to the named model provider. Permission for either destination never
+covers the other. Then read one unseen group with
 `SCAN_EXECUTABLE scan next --format json` from the same checkout, service, and
 profile. This reads saved groups without uploading source or calling a model.
 If there is no saved report, explain that it requires a completed whole-tree
