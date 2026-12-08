@@ -15,7 +15,7 @@ Use that checkout's `bin/doomer.js` for subsequent manager commands too. This in
 Install Doomer in the environment where Codex or Claude Code edits your files:
 
 ```sh
-npx @doomerlabs/doomer install
+npx @doomerlabs/doomer@beta install
 ```
 
 Requires Node.js 22+ and Git on macOS or Linux. Choose your agents, review source-upload permission, then open `/hooks` in each selected agent to review and trust Doomer. Start a new session if the hooks have not loaded. Give the agent a small coding task; a completed review confirms that the integration works.
@@ -27,21 +27,21 @@ The manager installs the native Go CLI, global `doomer` skill and direct review 
 Installing the skill alone does not install the CLI or hooks. Complete setup with:
 
 ```sh
-npx @doomerlabs/doomer onboard
+npx @doomerlabs/doomer@beta onboard
 ```
 
 ## Diagnose or maintain
 
 ```sh
-npx @doomerlabs/doomer doctor
-npx @doomerlabs/doomer install-hooks --agent codex
+npx @doomerlabs/doomer@beta doctor
+npx @doomerlabs/doomer@beta install-hooks --agent codex
 doomer upgrade --check
 doomer upgrade
 ```
 
 Doctor gives a specific repair action for missing installation files, broken or disabled hooks, PATH conflicts and missing upload approval. Use `--json` for structured results. It does not change settings, upload source or grant hook trust.
 
-`doomer upgrade` updates only the Go CLI. Use `npx @doomerlabs/doomer update` to update the manager, CLI and skill together. `doomer support bundle` saves diagnostics locally; uploading requires `--upload`.
+`doomer upgrade` updates only the Go CLI. Use `npx @doomerlabs/doomer@beta update` to update the manager, CLI and skill together. `doomer support bundle` saves diagnostics locally; uploading requires `--upload`.
 
 For manual reviews or private adversary publishing without the skill, install the CLI with `brew install doomerlabs/tap/doomer` on macOS. Use `doomer review --help` or `doomer adversary --help`.
 
