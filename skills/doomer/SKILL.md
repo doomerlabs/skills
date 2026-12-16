@@ -3,7 +3,7 @@ name: doomer
 description: >-
   Handle Doomer Quick reviews from installed Claude Code, Codex, or GitHub
   Copilot CLI hooks. Use for coding tasks, code reviews, troubleshooting Doomer
-  reviews, and requested scans for classical cryptography or post-quantum readiness.
+  reviews, testing dependencies with service doubles, and requested scans for classical cryptography or post-quantum readiness.
 metadata:
   author: doomerlabs
   version: "0.1.4"
@@ -17,6 +17,35 @@ native Go CLI. It also helps diagnose missing, stuck, or failed Doomer reviews.
 Use the explicit PQC scan for requests to find classical cryptography in a
 checkout. The automatic review hook workflow applies to edits and review
 requests handled by the hook.
+
+## Service doubles for integration tests
+
+When asked to isolate a dependency, reproduce a service failure or work on
+a repository that uses Doomer Test, check the project’s `.doomer/test.yaml`
+and `.doomer/doubles/`. Use the native CLI and check `doomer test --help`
+for support. Report missing commands without changing the installation.
+
+1. Run `doomer test list --json` when the directory exists. Inspect the relevant
+   double with `doomer test inspect NAME`. Check the app actually reads the
+   configured URL variables. Prefer existing fixtures and scenarios.
+2. For a new case, define a service with `double` and `env` (or `envs` in origin
+   order). Select service names in `scenarios.NAME.services`. For a 429, set
+   `scenarios.NAME.faults.api` to `{failureRate: 1, failureCode: 429}` for
+   service `api`. Use synthetic fixtures and isolated test accounts.
+3. Run `doomer test run --scenario NAME --report NEW_FILE -- COMMAND` with the
+   project's test command. Keep strict checks enabled. Diagnose unused services
+   and misses before claiming success. Only configured variables are replaced.
+   Other traffic can reach real systems. Never send a missed request upstream
+   as a workaround. Use `test use` only for supported Node OAuth recordings.
+4. Compare the failing and fixed behavior, assert the application result and
+   leave a regression test. Include scenario, fixture digest, hits, misses and
+   outcome in your review summary. Do not infer success from request counts.
+   Keep private paths, response bodies, credentials and identities out of summaries.
+
+Check authorization before live recording, drift checks, upstream writes or
+uploading files. Review captures for secrets. For approved static drift checks,
+use `doomer test verify NAME --upstream ORIGIN` and review the diff before
+refreshing any baseline or pin. Dynamic recordings need a new capture.
 
 ## Runtime boundary
 
