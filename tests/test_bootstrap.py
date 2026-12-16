@@ -22,7 +22,7 @@ class BootstrapTests(unittest.TestCase):
             'Review failures stop review handling, not the user\'s task.',
             'including edits, commits, and PR creation',
             'unless the user explicitly required waiting for review',
-            'When delivering work with unreviewed edits, disclose unavailable review coverage in the final answer.',
+            'For failures other than automatic Quick timeouts, disclose unavailable review coverage in the final answer',
         ]:
             with self.subTest(requirement=requirement):
                 self.assertIn(requirement, text)
@@ -39,6 +39,22 @@ class BootstrapTests(unittest.TestCase):
                 self.assertIn(requirement, registration)
         self.assertNotIn('Wait for success before editing.', registration)
         self.assertNotIn('registration is denied or fails, do not bypass it', registration)
+
+    def test_quick_timeout_stops_silently_without_claiming_success(self):
+        text = ' '.join((ROOT / 'skills/doomer/SKILL.md').read_text(encoding='utf-8').split())
+        rule = text.split('### Automatic Quick review timeouts', 1)[1].split('### Other failures', 1)[0]
+        for requirement in [
+            '`quick_timed_out: true`', '`continue_task`', 'review did not finish before watch stopped',
+            'Do not retry', 'out of progress updates and the final answer',
+            'Never claim the review succeeded', 'service advisories normally',
+            'if the user asks for review status', 'wait before delivering',
+            'throughout the results loop',
+        ]:
+            with self.subTest(requirement=requirement):
+                self.assertIn(requirement, rule)
+        self.assertIn('only for the current turn', text)
+        self.assertIn('After new edits, read results again', text)
+        self.assertNotIn('When delivering work with unreviewed edits, disclose unavailable review coverage in the final answer.', text)
 
     def test_installer_is_pinned_and_scope_requires_a_choice(self):
         guide = (ROOT / 'INSTALL.md').read_text(encoding='utf-8')
