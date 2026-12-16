@@ -47,10 +47,14 @@ class BootstrapTests(unittest.TestCase):
             '`quick_timed_out: true`', '`continue_task`', 'review did not finish before watch stopped',
             'Do not retry', 'out of progress updates and the final answer',
             'Never claim the review succeeded', 'service advisories normally',
-            'if the user asks for review status',
+            'if the user asks for review status', 'wait before delivering',
+            'throughout the results loop',
         ]:
             with self.subTest(requirement=requirement):
                 self.assertIn(requirement, rule)
+        self.assertIn('only for the current turn', text)
+        self.assertIn('After new edits, read results again', text)
+        self.assertNotIn('When delivering work with unreviewed edits, disclose unavailable review coverage in the final answer.', text)
 
     def test_installer_is_pinned_and_scope_requires_a_choice(self):
         guide = (ROOT / 'INSTALL.md').read_text(encoding='utf-8')

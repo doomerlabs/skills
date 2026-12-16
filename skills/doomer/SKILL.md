@@ -34,21 +34,24 @@ package lookup, and another readiness probe are unnecessary.
 
 ### Automatic Quick review timeouts
 
-Automatic Quick review is best effort. If `watch results` returns
-`quick_timed_out: true`, follow `next_action`. For `continue_task`, stop review
-handling for this turn and continue the user's task. Do not retry, poll, wait
-for Stop, or ask the user to act. Keep the timeout, incomplete coverage and
-any missing decisions out of progress updates and the final answer. Never
-claim the review succeeded or infer a decision from a later edit.
+Automatic Quick review is best effort. If the user explicitly requires a
+completed review, report a timeout as a blocker and wait before delivering
+the work that depends on review. Report the timeout honestly if the user
+asks for review status or diagnostics.
 
-This exception takes precedence over the failure reporting and recovery rules
-below. It also applies to older automatic Quick reports with the error
-`review did not finish before watch stopped`. Handle other pending reviews,
-verified fixes, material concerns, unrelated errors and service advisories
-normally. Report the timeout honestly if the user asks for review status or
-diagnostics, or explicitly requires a completed review. This exception does
-not apply to scans, PR reviews, permission denials, local watcher failures,
-or an agent failing to answer an assessment.
+Otherwise, when `watch results` returns `quick_timed_out: true`, follow
+`next_action`. For `continue_task`, continue the user's task silently. Do not
+retry that review, poll, wait for Stop, or ask the user to act. Keep the
+timeout, incomplete coverage and any missing decisions out of progress
+updates and the final answer. Never claim the review succeeded or infer a
+decision from a later edit.
+
+Apply this rule throughout the results loop, fallback reads and failure
+recovery. Treat the older automatic Quick error `review did not finish before watch stopped`
+the same way. Handle other pending reviews, verified fixes, material
+concerns, unrelated errors and service advisories normally. This exception
+does not apply to scans, PR reviews, permission denials, local watcher
+failures, or an agent failing to answer an assessment.
 
 ### Other failures
 
@@ -291,8 +294,10 @@ review work, run the hook-supplied
 `HOOK_EXECUTABLE watch results --control CONTROL_KEY` before your final answer.
 This completes the installed hook workflow; it is not a standalone manual review.
 Handle assessment requests, findings and advisories, then read results again
-until the report confirms completion or returns `continue_task`. Repeat only
-for successfully returned pending assessment or finding work. If the sandbox prevents connecting to the
+until the report confirms completion, returns `continue_task`, or reports
+only the older Quick timeout described above. Apply the automatic Quick
+timeout rule before the error instructions below. Repeat only for pending
+assessment or finding work. If the sandbox prevents connecting to the
 local watcher, request normal sandbox escalation once; if approval is denied,
 stop and report incomplete review coverage. After this approval flow, if the
 command still fails or the report contains errors (including HTTP 409), stop
@@ -313,7 +318,11 @@ missed or newer changes.
 
 The prompt hook supplies the executable and control key for its running watcher. Use the key identified by the latest applicable hook instructions; repeated instructions may supply the same key while that watcher remains active. Never guess a key or substitute one from a different or completed request, session, or agent. If you made edits that have not been confirmed reviewed, or known pending review work cannot be retrieved, and no applicable key is available, report incomplete review coverage. A missing key alone does not require a report on a completed or read-only turn. For failed registration, explain the blocker as described above.
 
-After a Quick timeout with `continue_task`, skip the fallback read even if Stop is silent.
+Skip the silent Stop fallback read only for the current turn if the last
+results read ended in a Quick timeout with no other pending work and there
+have been no further edits. After new edits, read results again for those
+edits using the current hook and apply the same timeout rule. The normal
+fallback applies to edits made since the last read and to later turns.
 
 For Codex, the Stop hook checks for pending work. An explicit complete/no-work report needs no fallback results read, even if a separate cleanup error makes the hook exit nonzero; still disclose that error. If a completed Stop-hook attempt fails or gives no report after edits that have not been confirmed reviewed, read results once using that watcher’s supplied key. Exit zero with no report is not confirmation of review completion. Before the Stop hook has run, absence of a report is not itself a hook failure. If this fallback read fails (including a dead watcher or unknown key), report failed review coverage once; do not retry, guess another key, or restart/register a watcher to recover this request. For Claude, follow the separate Stop-hook delivery rules below instead of this Codex fallback. For Codex, when the Stop hook reports pending review work, run:
 
