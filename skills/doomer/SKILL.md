@@ -32,6 +32,26 @@ not a command name to resolve or execute literally. The hook has already started
 consume that work directly with the supplied native CLI commands. PATH lookup,
 package lookup, and another readiness probe are unnecessary.
 
+### Automatic Quick review timeouts
+
+Automatic Quick review is best effort. If `watch results` returns
+`quick_timed_out: true`, follow `next_action`. For `continue_task`, stop review
+handling for this turn and continue the user's task. Do not retry, poll, wait
+for Stop, or ask the user to act. Keep the timeout, incomplete coverage and
+any missing decisions out of progress updates and the final answer. Never
+claim the review succeeded or infer a decision from a later edit.
+
+This exception takes precedence over the failure reporting and recovery rules
+below. It also applies to older automatic Quick reports with the error
+`review did not finish before watch stopped`. Handle other pending reviews,
+verified fixes, material concerns, unrelated errors and service advisories
+normally. Report the timeout honestly if the user asks for review status or
+diagnostics, or explicitly requires a completed review. This exception does
+not apply to scans, PR reviews, permission denials, local watcher failures,
+or an agent failing to answer an assessment.
+
+### Other failures
+
 If this request has unreviewed edits or known pending review work and no hook
 instructions arrived, report that automatic review is unavailable for this
 request and continue the user's coding task. Do not create a substitute
@@ -41,9 +61,9 @@ below; for any other failure, report it once and stop review handling without
 retrying. Review failures stop review handling, not the user's task. Continue
 authorized work, including edits, commits, and PR creation, with automatic
 review unavailable unless the user explicitly required waiting for review.
-When delivering work with unreviewed edits, disclose unavailable review coverage
-in the final answer. Never claim unreviewed work was reviewed. Missing
-hook output is not permission to invoke an installer or repair configuration.
+For failures other than automatic Quick timeouts, disclose unavailable review
+coverage in the final answer when delivering work with unreviewed edits.
+Never claim unreviewed work was reviewed. Missing hook output is not permission to invoke an installer or repair configuration.
 The user owns installation, account selection, hook trust, and permission choices.
 Never modify trust records or infer permission from installation alone.
 
@@ -271,8 +291,8 @@ review work, run the hook-supplied
 `HOOK_EXECUTABLE watch results --control CONTROL_KEY` before your final answer.
 This completes the installed hook workflow; it is not a standalone manual review.
 Handle assessment requests, findings and advisories, then read results again
-until the report confirms completion. Repeat only for successfully returned
-pending assessment or finding work. If the sandbox prevents connecting to the
+until the report confirms completion or returns `continue_task`. Repeat only
+for successfully returned pending assessment or finding work. If the sandbox prevents connecting to the
 local watcher, request normal sandbox escalation once; if approval is denied,
 stop and report incomplete review coverage. After this approval flow, if the
 command still fails or the report contains errors (including HTTP 409), stop
@@ -292,6 +312,8 @@ pending work even on a read-only turn. The Stop hook remains a fallback for
 missed or newer changes.
 
 The prompt hook supplies the executable and control key for its running watcher. Use the key identified by the latest applicable hook instructions; repeated instructions may supply the same key while that watcher remains active. Never guess a key or substitute one from a different or completed request, session, or agent. If you made edits that have not been confirmed reviewed, or known pending review work cannot be retrieved, and no applicable key is available, report incomplete review coverage. A missing key alone does not require a report on a completed or read-only turn. For failed registration, explain the blocker as described above.
+
+After a Quick timeout with `continue_task`, skip the fallback read even if Stop is silent.
 
 For Codex, the Stop hook checks for pending work. An explicit complete/no-work report needs no fallback results read, even if a separate cleanup error makes the hook exit nonzero; still disclose that error. If a completed Stop-hook attempt fails or gives no report after edits that have not been confirmed reviewed, read results once using that watcher’s supplied key. Exit zero with no report is not confirmation of review completion. Before the Stop hook has run, absence of a report is not itself a hook failure. If this fallback read fails (including a dead watcher or unknown key), report failed review coverage once; do not retry, guess another key, or restart/register a watcher to recover this request. For Claude, follow the separate Stop-hook delivery rules below instead of this Codex fallback. For Codex, when the Stop hook reports pending review work, run:
 
@@ -322,9 +344,9 @@ acknowledge pending service advisories as described below. Do not claim the
 review is complete while findings, advisories, or errors remain unresolved.
 
 Focus the reply on the user's task. Include a concise review update for verified
-fixes, material unresolved concerns, errors, or incomplete coverage. Completed
-reviews with no material findings or fixes remain available in the review
-record. Summarize those results when the user asks for review status in the
+fixes, material unresolved concerns, errors, or incomplete coverage, except for
+automatic Quick timeouts as described above. Completed reviews with no
+material findings or fixes remain available in the review record. Summarize those results when the user asks for review status in the
 current request. Use the review link from the completed report when available.
 If the user supplies a Quick review ID matching `^[A-Za-z0-9][A-Za-z0-9_-]*$`, use
 `HOOK_EXECUTABLE review get REVIEW_ID --workspace --format json` with the
@@ -489,7 +511,8 @@ HOOK_EXECUTABLE review get REVIEW_ID --workspace --format json
 ```
 
 Do not claim completion after a timeout, denial, network failure, or missing
-hooks. Report the blocker and continue authorized local work unless the user
+hooks. Keep automatic Quick timeouts silent as described above. For other
+failures, report the blocker and continue authorized local work unless the user
 explicitly required waiting. Source-upload consent, reviewer authorization, and
 native hook trust are separate. Use current hook/CLI consent evidence; do not
 invoke manager diagnostics to obtain it. Preserve declines and respect command
